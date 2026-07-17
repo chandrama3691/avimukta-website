@@ -3,31 +3,64 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { supabase } from '@/lib/supabase'; // Connecting to your database
 
-// We separate the form into its own component so we can wrap it in Suspense
-// (Next.js requires this when reading URL parameters on the client side)
 function BookingFormContent() {
   const searchParams = useSearchParams();
   const preselectedInterest = searchParams.get('interest');
 
+  // 1. We create state variables to store everything the user types
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [date, setDate] = useState('');
   const [interest, setInterest] = useState(preselectedInterest || "spiritual");
+  const [notes, setNotes] = useState('');
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
 
-  // If the URL parameter loads or changes, update the dropdown state
   useEffect(() => {
     if (preselectedInterest) {
       setInterest(preselectedInterest);
     }
   }, [preselectedInterest]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // 2. The function that fires when they click Submit
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Simulate form submission
-    setTimeout(() => {
-      setIsSubmitting(false);
-      alert("Your inquiry has been received. Our concierge will contact you shortly.");
-    }, 1500);
+    setSubmitStatus('idle');
+
+    // Send the data directly to your 'bookings' table in Supabase
+    const { error } = await supabase
+      .from('bookings')
+      .insert([
+        {
+          customer_name: name,
+          email: email,
+          whatsapp: whatsapp,
+          experience: interest,
+          preferred_date: date ? date : null,
+          customer_notes: notes
+        }
+      ]);
+
+    setIsSubmitting(false);
+
+    // Check if it worked
+    if (error) {
+      console.error("Database Error:", error);
+      setSubmitStatus('error');
+    } else {
+      setSubmitStatus('success');
+      // Clear the form
+      setName('');
+      setEmail('');
+      setWhatsapp('');
+      setDate('');
+      setNotes('');
+    }
   };
 
   return (
@@ -35,22 +68,22 @@ function BookingFormContent() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="flex flex-col gap-2">
           <label className="text-[#E27D3F] text-[9px] uppercase tracking-widest font-bold">Full Name</label>
-          <input required type="text" placeholder="Your name" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
+          <input required type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
         </div>
         <div className="flex flex-col gap-2">
           <label className="text-[#E27D3F] text-[9px] uppercase tracking-widest font-bold">Email Address</label>
-          <input required type="email" placeholder="Your email" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
+          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="flex flex-col gap-2">
           <label className="text-[#E27D3F] text-[9px] uppercase tracking-widest font-bold">WhatsApp Number</label>
-          <input required type="tel" placeholder="+91" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
+          <input required type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+91" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm" />
         </div>
         <div className="flex flex-col gap-2">
           <label className="text-[#E27D3F] text-[9px] uppercase tracking-widest font-bold">Estimated Arrival</label>
-          <input type="date" className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all rounded-sm [color-scheme:dark]" />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all rounded-sm [color-scheme:dark]" />
         </div>
       </div>
 
@@ -62,7 +95,6 @@ function BookingFormContent() {
             onChange={(e) => setInterest(e.target.value)}
             className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all appearance-none rounded-sm"
           >
-            {/* If they clicked a specific place, it shows up here dynamically */}
             {preselectedInterest && (
               <option value={preselectedInterest}>Exclusive Access: {preselectedInterest}</option>
             )}
@@ -77,16 +109,28 @@ function BookingFormContent() {
 
       <div className="flex flex-col gap-2">
         <label className="text-[#E27D3F] text-[9px] uppercase tracking-widest font-bold">Tell us about your journey</label>
-        <textarea rows={4} placeholder="Are you celebrating a special occasion? Seeking deep spiritual immersion? Let us know..." className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm resize-none"></textarea>
+        <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Are you celebrating a special occasion? Seeking deep spiritual immersion? Let us know..." className="w-full bg-[#020406]/50 border border-[#D4AF37]/20 text-[#F7F3EC] px-4 py-3 text-sm focus:outline-none focus:border-[#D4AF37]/80 focus:bg-[#0A1826]/80 transition-all placeholder:text-[#D8CBB7]/30 rounded-sm resize-none"></textarea>
       </div>
+
+      {submitStatus === 'success' && (
+        <div className="p-4 bg-green-500/10 border border-green-500/30 text-green-400 text-xs text-center uppercase tracking-widest">
+          Request Received. Our concierge will contact you shortly.
+        </div>
+      )}
+
+      {submitStatus === 'error' && (
+        <div className="p-4 bg-red-500/10 border border-red-500/30 text-red-400 text-xs text-center uppercase tracking-widest">
+          Something went wrong. Please try again or message us on WhatsApp.
+        </div>
+      )}
 
       <button 
         type="submit" 
-        disabled={isSubmitting}
+        disabled={isSubmitting || submitStatus === 'success'}
         className="mt-4 w-full py-4 border border-[#D4AF37] text-[#020406] bg-[#D4AF37] hover:bg-transparent hover:text-[#D4AF37] uppercase text-[10px] md:text-xs font-bold tracking-[0.2em] flex items-center justify-center gap-3 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group/btn"
       >
-        {isSubmitting ? 'Initiating...' : 'Initiate Inquiry'}
-        {!isSubmitting && <svg className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>}
+        {isSubmitting ? 'Securing Request...' : submitStatus === 'success' ? 'Confirmed' : 'Initiate Inquiry'}
+        {!isSubmitting && submitStatus !== 'success' && <svg className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>}
       </button>
     </form>
   );
@@ -155,7 +199,6 @@ export default function BookingPage() {
             <div className="bg-[#0A1826]/40 backdrop-blur-md border border-[#D4AF37]/20 p-6 md:p-10 rounded-sm shadow-[0_10px_40px_rgba(0,0,0,0.5)] relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-[#D4AF37]/5 blur-[100px] rounded-full pointer-events-none"></div>
               
-              {/* Suspense is required by Next.js when using useSearchParams */}
               <Suspense fallback={<div className="text-[#D4AF37] text-xs uppercase tracking-widest animate-pulse">Initializing Secure Connection...</div>}>
                 <BookingFormContent />
               </Suspense>
